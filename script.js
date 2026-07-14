@@ -185,7 +185,7 @@ function selectProgram(programType) {
   if (calcPage) calcPage.style.display = 'block';
 
   // Khas untuk Guest jika ada kotak options
-  if (!currentUser && guestOpts) {
+  if (!auth.currentUser && guestOpts) {
       guestOpts.style.display = 'block';
   }
 }
@@ -263,7 +263,7 @@ function createSemesterContent(semNum, subjects) {
             <h3>Semester ${semNum}</h3>
             <p>Total Credits: <strong>${totalCredits}</strong></p>
         </div>
-        
+
         <div class="table-responsive">
             <table class="subject-table">
             <thead>
@@ -277,7 +277,6 @@ function createSemesterContent(semNum, subjects) {
                 </tr>
             </thead>
             <tbody>
-        </div>
     `;
     
     subjects.forEach((subject, index) => {
@@ -293,7 +292,7 @@ function createSemesterContent(semNum, subjects) {
                 <td>${subject.kredit}</td>
                 <td><span class="badge">${subject.taraf}</span></td>
                 <td>
-                    <select id="grade-${subject.kod}" onchange="saveGradeInput('${subject.kod}')">
+                    <select id="grade-${subject.kod}" class="print-grade-select" onchange="saveGradeInput('${subject.kod}')">
                         <option value="">- Select -</option>
                         ${createGradeOptions(savedGrade)}
                     </select>
@@ -306,7 +305,13 @@ function createSemesterContent(semNum, subjects) {
             </tr>
         `;
     });
-    
+
+    html += `
+            </tbody>
+            </table>
+        </div>
+    `;
+
 // BAHAGIAN TAMBAH SUBJEK KE JADUAL (VERSI CUSTOM CANTIK)
 html += `
     <div class="manual-item-controls" style="margin-top: 15px; background: rgba(91, 192, 190, 0.05); padding: 15px; border-radius: 8px; border: 1px dashed #5bc0be; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
@@ -341,8 +346,20 @@ html += `
             + Add to Table
         </button>
     </div>
+
+    <div id="manual-container-${semNum}"></div>
+    <div id="koku-container-${semNum}"></div>
+
+    <div style="margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button onclick="addManualRow('${semNum}')" style="background: #5bc0be; color: #1a1a2e; border: none; padding: 12px 20px; border-radius: 6px; font-weight: bold; cursor: pointer;">
+            ➕ Add Repeat/Elective Subject
+        </button>
+        <button onclick="addKOKU('${semNum}')" style="background: #ffc107; color: #1a1a2e; border: none; padding: 12px 20px; border-radius: 6px; font-weight: bold; cursor: pointer;">
+            📚 Add Co-Curriculum (KOKU)
+        </button>
+    </div>
 `;
-    
+
     return html;
 }
 
@@ -422,7 +439,7 @@ function addKOKU(semNum) {
                 </div>
                 <div>
                     <label style="font-weight: 600; color: #856404;">Grade:</label>
-                    <select id="${kokuId}-grade" style="width: 100%; padding: 10px; border: 2px solid #ffc107; border-radius: 6px;">
+                    <select id="${kokuId}-grade" class="print-grade-select" style="width: 100%; padding: 10px; border: 2px solid #ffc107; border-radius: 6px;">
                         <option value="">- Select -</option>
                         ${createGradeOptions('')}
                     </select>
@@ -1022,7 +1039,7 @@ function addManualRow(semNum) {
 
                 <div>
                     <label style="font-size: 0.8em; color: #5bc0be; font-weight: bold;">Gred:</label>
-                    <select class="manual-grade" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc; background: white; color: black;">
+                    <select class="manual-grade print-grade-select" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc; background: white; color: black;">
                         <option value="">- Pilih -</option>
                         ${createGradeOptions('')}
                         <option value="L">L (Lulus)</option>
@@ -1062,12 +1079,11 @@ function generateAllSubjectOptions() {
     // Susun array tersebut mengikut Kod Subjek (A-Z)
     subjectsArray.sort((a, b) => a.kod.localeCompare(b.kod));
 
-    let optionsHtml = '';
-    // Hasilkan senarai <option> untuk Datalist
+    let optionsHtml = '<option value="">- Pilih Subjek -</option>';
     subjectsArray.forEach(sub => {
-        optionsHtml += `<option value="${sub.kod} - ${sub.nama}"></option>`;
+        optionsHtml += `<option value="${sub.kod}" data-credit="${sub.kredit}">${sub.kod} - ${sub.nama}</option>`;
     });
-    
+
     return optionsHtml;
 }
 
@@ -1176,8 +1192,8 @@ function addSubjectToSyllabus(semNum) {
 function printReport() {
     calculateAll(true);
     
-    // 1. Cari semua kotak pilihan (dropdown) di dalam jadual
-    const allSelects = document.querySelectorAll('table select');
+    // 1. Cari semua dropdown gred (subjek default, manual & KOKU)
+    const allSelects = document.querySelectorAll('.print-grade-select');
     
     allSelects.forEach(select => {
         // 2. Cipta teks biasa untuk menggantikan kotak dropdown semasa print
